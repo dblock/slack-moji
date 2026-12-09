@@ -5,6 +5,8 @@ module Api
     class SlackEndpoint < Grape::API
       format :json
 
+      TEAM_NOT_FOUND_MESSAGE = "I can't find your team, please reinstall the app.".freeze
+
       namespace :slack do
         desc 'Respond to slash commands.'
         params do
@@ -34,6 +36,9 @@ module Api
                      end
 
           response.merge(user: command.user_id, channel: command.channel_id)
+        rescue SlackMoji::TeamNotFoundError => e
+          Api::Middleware.logger.info "#{e.message}."
+          { message: TEAM_NOT_FOUND_MESSAGE, user: command.user_id, channel: command.channel_id }
         end
 
         desc 'Respond to interactive slack buttons and actions.'
@@ -83,6 +88,9 @@ module Api
               { message: "Sorry, I don't understand the `#{command.callback_id}` command." }
             end
           end
+        rescue SlackMoji::TeamNotFoundError => e
+          Api::Middleware.logger.info "#{e.message}."
+          { message: TEAM_NOT_FOUND_MESSAGE, user: command.user_id, channel: command.channel_id }
         end
       end
     end
