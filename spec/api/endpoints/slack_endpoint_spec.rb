@@ -3,6 +3,37 @@ require 'spec_helper'
 describe Api::Endpoints::SlackEndpoint do
   include Api::Test::EndpointTest
 
+  context 'with an unknown team' do
+    let(:message) { "I can't find your team, please reinstall the app." }
+
+    it 'responds quietly to slash commands' do
+      expect(NewRelic::Agent).not_to receive(:notice_error)
+      post '/api/slack/command',
+           command: '/moji',
+           text: 'me',
+           channel_id: 'C1',
+           channel_name: 'channel',
+           user_id: 'U1',
+           team_id: 'unknown',
+           token: ''
+      expect(last_response.status).to eq 201
+      expect(JSON.parse(last_response.body)).to eq('message' => message, 'user' => 'U1', 'channel' => 'C1')
+    end
+
+    it 'responds quietly to interactive buttons' do
+      post '/api/slack/action', payload: {
+        actions: [{ name: 'emoji', value: '1' }],
+        channel: { id: 'C1', name: 'moji' },
+        user: { id: 'U1' },
+        team: { id: 'unknown' },
+        token: '',
+        callback_id: 'emoji-count'
+      }.to_json
+      expect(last_response.status).to eq 201
+      expect(JSON.parse(last_response.body)).to eq('message' => message, 'user' => 'U1', 'channel' => 'C1')
+    end
+  end
+
   context 'with a SLACK_VERIFICATION_TOKEN' do
     let(:token) { 'slack-verification-token' }
     let(:team) { Fabricate(:team, subscribed: true) }
